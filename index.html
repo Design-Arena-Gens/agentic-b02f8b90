@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>كلب يجري في الشارع</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: linear-gradient(to bottom, #87CEEB 0%, #87CEEB 60%, #808080 60%, #696969 100%);
+            height: 100vh;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100vh;
+        }
+
+        .controls {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.9);
+            padding: 15px 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 0 5px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background: #45a049;
+        }
+
+        button.pause {
+            background: #ff9800;
+        }
+
+        button.pause:hover {
+            background: #e68900;
+        }
+
+        .info {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.7);
+            font-size: 18px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+
+    <div class="controls">
+        <button id="pauseBtn" class="pause">إيقاف/تشغيل</button>
+        <button id="speedUpBtn">تسريع</button>
+        <button id="slowDownBtn">تبطيء</button>
+    </div>
+
+    <div class="info">
+        <div>🐕 كلب يجري في الشارع 🏃</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        let isPaused = false;
+        let speed = 5;
+        let dogX = -100;
+        let legAnimation = 0;
+        let tailAnimation = 0;
+
+        // Building positions
+        const buildings = [];
+        for (let i = 0; i < 10; i++) {
+            buildings.push({
+                x: i * 250,
+                height: 100 + Math.random() * 150,
+                width: 200
+            });
+        }
+
+        // Cloud positions
+        const clouds = [];
+        for (let i = 0; i < 5; i++) {
+            clouds.push({
+                x: Math.random() * canvas.width,
+                y: 50 + Math.random() * 100,
+                width: 80 + Math.random() * 60,
+                speed: 0.3 + Math.random() * 0.5
+            });
+        }
+
+        // Trees
+        const trees = [];
+        for (let i = 0; i < 8; i++) {
+            trees.push({
+                x: i * 300 + 100,
+                y: canvas.height * 0.6
+            });
+        }
+
+        function drawSky() {
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height * 0.6);
+            gradient.addColorStop(0, '#87CEEB');
+            gradient.addColorStop(1, '#B0E0E6');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height * 0.6);
+        }
+
+        function drawSun() {
+            ctx.fillStyle = '#FFD700';
+            ctx.beginPath();
+            ctx.arc(canvas.width - 100, 80, 40, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Sun rays
+            ctx.strokeStyle = '#FFD700';
+            ctx.lineWidth = 3;
+            for (let i = 0; i < 8; i++) {
+                const angle = (Math.PI * 2 / 8) * i;
+                const x1 = canvas.width - 100 + Math.cos(angle) * 50;
+                const y1 = 80 + Math.sin(angle) * 50;
+                const x2 = canvas.width - 100 + Math.cos(angle) * 65;
+                const y2 = 80 + Math.sin(angle) * 65;
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+            }
+        }
+
+        function drawClouds() {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            clouds.forEach(cloud => {
+                ctx.beginPath();
+                ctx.arc(cloud.x, cloud.y, 25, 0, Math.PI * 2);
+                ctx.arc(cloud.x + 20, cloud.y - 10, 30, 0, Math.PI * 2);
+                ctx.arc(cloud.x + 45, cloud.y, 25, 0, Math.PI * 2);
+                ctx.fill();
+
+                cloud.x -= cloud.speed;
+                if (cloud.x < -100) {
+                    cloud.x = canvas.width + 100;
+                }
+            });
+        }
+
+        function drawRoad() {
+            // Road
+            ctx.fillStyle = '#696969';
+            ctx.fillRect(0, canvas.height * 0.6, canvas.width, canvas.height * 0.4);
+
+            // Sidewalk
+            ctx.fillStyle = '#A9A9A9';
+            ctx.fillRect(0, canvas.height * 0.6, canvas.width, 15);
+
+            // Road lines
+            ctx.strokeStyle = '#FFD700';
+            ctx.lineWidth = 4;
+            ctx.setLineDash([30, 20]);
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height * 0.75);
+            ctx.lineTo(canvas.width, canvas.height * 0.75);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        function drawBuildings() {
+            buildings.forEach(building => {
+                ctx.fillStyle = '#8B4513';
+                ctx.fillRect(
+                    building.x - speed * 2,
+                    canvas.height * 0.6 - building.height,
+                    building.width,
+                    building.height
+                );
+
+                // Windows
+                ctx.fillStyle = '#FFD700';
+                for (let row = 0; row < 5; row++) {
+                    for (let col = 0; col < 3; col++) {
+                        ctx.fillRect(
+                            building.x - speed * 2 + 30 + col * 50,
+                            canvas.height * 0.6 - building.height + 20 + row * 30,
+                            20,
+                            20
+                        );
+                    }
+                }
+
+                building.x -= speed * 0.5;
+                if (building.x < -building.width) {
+                    building.x = canvas.width;
+                    building.height = 100 + Math.random() * 150;
+                }
+            });
+        }
+
+        function drawTrees() {
+            trees.forEach(tree => {
+                // Trunk
+                ctx.fillStyle = '#8B4513';
+                ctx.fillRect(tree.x - speed * 3, tree.y + 20, 20, 50);
+
+                // Leaves
+                ctx.fillStyle = '#228B22';
+                ctx.beginPath();
+                ctx.arc(tree.x - speed * 3 + 10, tree.y, 35, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(tree.x - speed * 3 - 10, tree.y + 15, 30, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(tree.x - speed * 3 + 30, tree.y + 15, 30, 0, Math.PI * 2);
+                ctx.fill();
+
+                tree.x -= speed;
+                if (tree.x < -50) {
+                    tree.x = canvas.width + 50;
+                }
+            });
+        }
+
+        function drawDog() {
+            const centerX = dogX;
+            const centerY = canvas.height * 0.7;
+
+            // Body
+            ctx.fillStyle = '#8B4513';
+            ctx.beginPath();
+            ctx.ellipse(centerX, centerY, 60, 35, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Head
+            ctx.beginPath();
+            ctx.ellipse(centerX + 50, centerY - 10, 30, 28, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Snout
+            ctx.fillStyle = '#A0522D';
+            ctx.beginPath();
+            ctx.ellipse(centerX + 70, centerY - 5, 15, 12, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Nose
+            ctx.fillStyle = '#000000';
+            ctx.beginPath();
+            ctx.arc(centerX + 78, centerY - 5, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Eyes
+            ctx.fillStyle = '#000000';
+            ctx.beginPath();
+            ctx.arc(centerX + 55, centerY - 20, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Ears
+            ctx.fillStyle = '#8B4513';
+            ctx.beginPath();
+            ctx.ellipse(centerX + 40, centerY - 25, 10, 20, -0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(centerX + 60, centerY - 25, 10, 20, 0.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Legs (animated)
+            const legOffset = Math.sin(legAnimation) * 15;
+            ctx.strokeStyle = '#8B4513';
+            ctx.lineWidth = 8;
+
+            // Front legs
+            ctx.beginPath();
+            ctx.moveTo(centerX + 30, centerY + 20);
+            ctx.lineTo(centerX + 30, centerY + 50 + legOffset);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(centerX + 45, centerY + 20);
+            ctx.lineTo(centerX + 45, centerY + 50 - legOffset);
+            ctx.stroke();
+
+            // Back legs
+            ctx.beginPath();
+            ctx.moveTo(centerX - 20, centerY + 20);
+            ctx.lineTo(centerX - 20, centerY + 50 - legOffset);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(centerX - 35, centerY + 20);
+            ctx.lineTo(centerX - 35, centerY + 50 + legOffset);
+            ctx.stroke();
+
+            // Paws
+            ctx.fillStyle = '#654321';
+            ctx.beginPath();
+            ctx.arc(centerX + 30, centerY + 50 + legOffset, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(centerX + 45, centerY + 50 - legOffset, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(centerX - 20, centerY + 50 - legOffset, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(centerX - 35, centerY + 50 + legOffset, 6, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Tail (animated)
+            const tailWag = Math.sin(tailAnimation) * 0.5;
+            ctx.strokeStyle = '#8B4513';
+            ctx.lineWidth = 10;
+            ctx.beginPath();
+            ctx.moveTo(centerX - 55, centerY);
+            ctx.quadraticCurveTo(
+                centerX - 70,
+                centerY - 20 + Math.sin(tailAnimation) * 10,
+                centerX - 75,
+                centerY - 30 + Math.sin(tailAnimation) * 15
+            );
+            ctx.stroke();
+
+            legAnimation += 0.3;
+            tailAnimation += 0.4;
+        }
+
+        function animate() {
+            if (!isPaused) {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                drawSky();
+                drawSun();
+                drawClouds();
+                drawBuildings();
+                drawRoad();
+                drawTrees();
+                drawDog();
+
+                dogX += speed;
+                if (dogX > canvas.width + 100) {
+                    dogX = -100;
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // Controls
+        document.getElementById('pauseBtn').addEventListener('click', () => {
+            isPaused = !isPaused;
+        });
+
+        document.getElementById('speedUpBtn').addEventListener('click', () => {
+            speed = Math.min(speed + 1, 15);
+        });
+
+        document.getElementById('slowDownBtn').addEventListener('click', () => {
+            speed = Math.max(speed - 1, 1);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
